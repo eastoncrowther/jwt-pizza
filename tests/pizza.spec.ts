@@ -176,11 +176,12 @@ test.describe('ordering', () => {
     await expect(page.locator('tbody')).toContainText('Veggie');
     await expect(page.locator('tbody')).toContainText('Pepperoni');
     await expect(page.locator('tfoot')).toContainText('2 pies');
-    await expect(page.locator('tfoot')).toContainText('0.008 ₿');
+    // exact match: toContainText('0.008 ₿') would also accept a wrong total such as '-0.008 ₿'
+    await expect(page.locator('tfoot').getByRole('cell', { name: '0.008 ₿', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Pay now' }).click();
 
     await expect(page).toHaveURL(/\/delivery$/);
-    await expect(page.getByText('0.008')).toBeVisible();
+    await expect(page.getByText('0.008 ₿', { exact: true })).toBeVisible();
     await expect(page.getByText('eyJpYXQ')).toBeVisible();
   });
 
@@ -195,6 +196,25 @@ test.describe('ordering', () => {
     await expect(page.locator('tfoot')).toContainText('1 pie');
     await page.getByRole('button', { name: 'Pay now' }).click();
     await expect(page).toHaveURL(/\/delivery$/);
+  });
+
+  test('failed payment shows the error and stays on the payment page', async ({ page }) => {
+    await mockBackend(page, { loggedInAs: diner });
+    // registered after mockBackend, so it takes precedence for POST /api/order
+    await page.route(
+      (url) => url.pathname === '/api/order',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        await route.fulfill({ status: 500, json: { message: 'Failed to fulfill order at factory' } });
+      },
+    );
+    await page.goto('/menu');
+    await addTwoPizzasAndCheckout(page);
+    await page.getByRole('button', { name: 'Pay now' }).click();
+
+    await expect(page.getByText('⚠️ Failed to fulfill order at factory')).toBeVisible();
+    await expect(page.getByText('Send me those 2 pizzas right now!')).toBeHidden();
+    await expect(page).toHaveURL(/\/payment$/);
   });
 
   test('cancel payment returns to the menu with the order intact', async ({ page }) => {
@@ -262,7 +282,7 @@ test.describe('diner dashboard', () => {
 
     await expect(page.getByRole('main')).toContainText('Here is your history of all the good times.');
     await expect(page.locator('tbody tr')).toHaveCount(1);
-    await expect(page.locator('tbody')).toContainText('0.008 ₿');
+    await expect(page.locator('tbody').getByRole('cell', { name: '0.008 ₿', exact: true })).toBeVisible();
   });
 
   test('shows franchisee role details', async ({ page }) => {

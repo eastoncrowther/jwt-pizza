@@ -13,6 +13,15 @@ const test = base.extend({
   page: async ({ page }, use) => {
     const violations: Violation[] = [];
 
+    // Mutation testing (Stryker): the instrumented app code runs in the browser, where it
+    // cannot read process.env, so hand it the mutant this run should activate.
+    const activeMutant = process.env.__STRYKER_ACTIVE_MUTANT__;
+    if (activeMutant) {
+      await page.addInitScript((id) => {
+        (globalThis as any).__stryker__ = { ...((globalThis as any).__stryker__ ?? {}), activeMutant: id };
+      }, activeMutant);
+    }
+
     await page.route('**/*', async (route) => {
       const request = route.request();
       const url = request.url();

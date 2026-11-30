@@ -8,3 +8,5 @@ dist
 .nyc_output
 test-results
 playwright-report
+.stryker-tmp
+reports
