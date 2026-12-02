@@ -82,8 +82,6 @@ JWT Pizza has no fallback for factory failures: the order router forwards each o
 
 The failing factory response included a support `reportUrl`. Opening that URL reported the problem to the Pizza Factory and ended the chaos. The next order, at 15:55:23 UTC, succeeded, and all orders since have succeeded. The engineer confirmed recovery in the Factory Logs (status 200 again) and the Pizzas / minute panel (sales resumed, failures back to zero), then resolved IRM alert group #9 at 15:56:35. The Grafana rule returned to Normal at 16:00:20.
 
-**Time to mitigate:** about 5 minutes from first failure, and about 2.5 minutes from the page. **How to cut it in half:** page sooner (see Detection), and put the factory's `reportUrl` into the alert notification itself, for example by adding a Loki query for the latest factory error to the alert summary. The responder could then act straight from the page without opening the dashboard.
-
 ## Prevention
 
 This was the first production incident for this service, so no earlier incidents share this root cause. The same class of failure (the Pizza Factory dependency failing) was rehearsed on 2026-12-01 using the service's own chaos endpoint and by ordering more than 20 pizzas, which the factory rejects. Those rehearsals are why a factory-specific alert was in place and caught this incident even though the overall error-rate alert did not.
